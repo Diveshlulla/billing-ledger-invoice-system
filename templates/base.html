@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ page_title or company_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+<header class="top-header">
+    <div class="top-header-inner">
+        <div class="header-left">
+            <button
+                type="button"
+                class="btn btn-sm"
+                onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href='{{ url_for('home') }}'; }"
+            >← Back</button>
+        </div>
+
+        <div class="header-center">
+            <div class="header-mantra">|| ॐ साईं राम ||</div>
+            <div class="header-brand">{{ company_name }}</div>
+        </div>
+
+        <div class="header-right">
+            <a href="{{ url_for('admin_page') }}" class="btn btn-sm {% if active_tab == 'admin' %}btn-primary{% endif %}">Admin</a>
+            <form method="post" action="{{ url_for('logout') }}" style="display:inline;">
+                <button type="submit" class="btn btn-sm btn-danger-outline">Logout</button>
+            </form>
+        </div>
+    </div>
+</header>
+
+<nav class="nav-bar" aria-label="Main navigation">
+    <a href="{{ url_for('home') }}" class="nav-pill {% if active_tab == 'home' %}active{% endif %}">Home</a>
+    <a href="{{ url_for('clients_page') }}" class="nav-pill {% if active_tab == 'clients' %}active{% endif %}">Clients</a>
+    <a href="{{ url_for('generate_invoice') }}" class="nav-pill {% if active_tab == 'generate' %}active{% endif %}">Generate Invoice</a>
+    <a href="{{ url_for('products_page') }}" class="nav-pill {% if active_tab == 'products' %}active{% endif %}">Products</a>
+    <a href="{{ url_for('invoices_page') }}" class="nav-pill {% if active_tab == 'invoices' %}active{% endif %}">Invoices</a>
+    <a href="{{ url_for('payments_page') }}" class="nav-pill {% if active_tab == 'payments' %}active{% endif %}">Payments</a>
+    <a href="{{ url_for('overdue_page') }}" class="nav-pill overdue-pill {% if active_tab == 'overdue' %}active{% endif %}">
+        Overdue Invoices <span class="pill-count">{{ overdue_count }}</span>
+    </a>
+</nav>
+
+<main class="page-container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-stack">
+            {% for cat, msg in messages %}
+            <div class="flash flash-{{ 'error' if cat == 'error' else 'success' }}">{{ msg }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<div class="modal-backdrop" id="confirmModal">
+    <div class="modal-box">
+        <div class="modal-title" id="confirmModalTitle">Confirm Delete</div>
+        <div class="modal-message" id="confirmModalMessage">Are you sure?</div>
+        <div class="modal-actions">
+            <button type="button" class="btn" onclick="closeConfirmModal()">Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirmModalOk">Yes, Delete</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

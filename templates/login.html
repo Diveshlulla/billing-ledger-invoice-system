@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ company_name }} — Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body class="login-body">
+
+<div class="login-card">
+    <div class="login-mantra">|| ॐ साईं राम ||</div>
+
+    <div class="login-monogram">
+        {% if at_mark_uri %}
+        <img src="{{ at_mark_uri }}" alt="AT Logo" style="height: 64px; width: auto; display: block; margin: 0 auto;" />
+        {% else %}
+        <svg width="64" height="44" viewBox="0 0 120 72" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="8,66 36,6 54,6 30,54 50,54 44,66" fill="#0d47a1"/>
+            <polygon points="44,6 64,6 76,36 62,36" fill="#1565c0"/>
+            <polygon points="56,6 112,6 106,19 85,19 68,66 52,66 69,19 52,19" fill="#0d47a1"/>
+        </svg>
+        {% endif %}
+    </div>
+
+    <h1 class="login-brand">{{ company_name }}</h1>
+    <p class="login-subtitle">Billing &amp; Invoice System</p>
+
+    {% if error %}
+    <div class="login-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('login') }}" class="login-form">
+        <div class="login-field">
+            <label for="username">Username</label>
+            <input
+                type="text"
+                id="username"
+                name="username"
+                class="login-input"
+                placeholder="Enter your username"
+                value="{{ username or '' }}"
+                autocomplete="username"
+                required
+                autofocus
+            />
+        </div>
+
+        <div class="login-field">
+            <label for="password">Password</label>
+            <div class="login-input-wrap">
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="login-input"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                    required
+                    style="padding-right: 68px;"
+                />
+                <button type="button" class="pw-toggle-btn" id="togglePwBtn">Show</button>
+            </div>
+        </div>
+
+        <div class="forgot-row">
+            <button type="button" class="forgot-link" onclick="openForgotModal()">Forgot Password?</button>
+        </div>
+
+        <button type="submit" class="login-submit">Login</button>
+    </form>
+
+    {% if is_default_creds %}
+    <div class="login-hint">
+        Default Login — Username: <strong>admin</strong> &nbsp;|&nbsp; Password: <strong>1234</strong>
+    </div>
+    {% endif %}
+</div>
+
+<div class="modal-backdrop" id="forgotModal">
+    <div class="modal-box">
+        <div class="modal-title">Reset Password Help</div>
+        <div class="modal-message">
+            Your login credentials are saved locally on this PC.
+            {% if is_default_creds %}
+            You are currently using the default login (Username: <strong>admin</strong>, Password: <strong>1234</strong>).
+            {% endif %}
+            Once signed in, you can change your Username, Password, or turn App Lock off anytime inside the <strong>Admin</strong> panel.
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-primary" onclick="closeForgotModal()">Got it</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const pwInput = document.getElementById("password");
+    const toggleBtn = document.getElementById("togglePwBtn");
+
+    toggleBtn.addEventListener("click", () => {
+        const isShowing = pwInput.type === "text";
+        pwInput.type = isShowing ? "password" : "text";
+        toggleBtn.textContent = isShowing ? "Show" : "Hide";
+    });
+
+    function openForgotModal() {
+        document.getElementById("forgotModal").classList.add("open");
+    }
+
+    function closeForgotModal() {
+        document.getElementById("forgotModal").classList.remove("open");
+    }
+</script>
+</body>
+</html>

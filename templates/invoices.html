@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ 'Overdue Invoices (30+ Days)' if overdue_mode else 'All Invoices' }}</h1>
+        <p class="page-subtitle">
+            {{ 'Unpaid invoices generated 30 or more days ago' if overdue_mode else 'All generated invoices' }}
+            &nbsp;•&nbsp; {{ invoices|length }} invoice{{ 's' if invoices|length != 1 else '' }}
+        </p>
+    </div>
+    <a href="{{ url_for('generate_invoice') }}" class="btn btn-primary">+ Generate Invoice</a>
+</div>
+
+{% if filter_client %}
+<div class="filter-banner">
+    <span>Showing invoices for client: <strong>{{ filter_client.name }}</strong></span>
+    <a href="{{ url_for('invoices_page') }}" class="btn btn-sm">Show All Invoices</a>
+</div>
+{% endif %}
+
+<div class="search-bar-row">
+    <div class="search-input-wrap">
+        <input
+            type="text"
+            class="search-input"
+            placeholder="Search by invoice number or customer..."
+            data-live-table="#invoicesTable"
+        />
+    </div>
+    <a
+        href="{{ url_for('overdue_page' if overdue_mode else 'invoices_page', client_id=filter_client.id if filter_client else None, order='asc' if descending else 'desc') }}"
+        class="btn"
+    >
+        {{ 'Order: Latest First (N → 1)' if descending else 'Order: Sequential (1 → N)' }}
+    </a>
+</div>
+
+<div class="table-card">
+    <div class="table-scroll">
+        <table class="data-table" id="invoicesTable">
+            <thead>
+                <tr>
+                    <th>Invoice No.</th>
+                    <th>Customer Name</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Generated</th>
+                    <th>Action &amp; Print</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% include "_invoice_rows.html" %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

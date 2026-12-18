@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ company_name }} — Dashboard</h1>
+        <p class="page-subtitle">Quick overview of your bills, overdue payments, clients, and products.</p>
+    </div>
+    <a href="{{ url_for('generate_invoice') }}" class="btn btn-primary">+ Generate New Invoice</a>
+</div>
+
+<div class="stats-grid-4">
+    <a href="{{ url_for('invoices_page') }}" class="stat-card clickable">
+        <div class="stat-accent"></div>
+        <div class="stat-body">
+            <div class="stat-label">Total Invoices</div>
+            <div class="stat-value">{{ stats.total_invoices }}</div>
+            <div class="stat-hint">Click to view all →</div>
+        </div>
+    </a>
+
+    <a href="{{ url_for('overdue_page') }}" class="stat-card clickable">
+        <div class="stat-accent danger"></div>
+        <div class="stat-body">
+            <div class="stat-label">Overdue (30+ Days)</div>
+            <div class="stat-value danger">{{ stats.unpaid_invoices }}</div>
+            <div class="stat-hint">Click to view overdue →</div>
+        </div>
+    </a>
+
+    <a href="{{ url_for('clients_page') }}" class="stat-card clickable">
+        <div class="stat-accent blue"></div>
+        <div class="stat-body">
+            <div class="stat-label">Total Clients</div>
+            <div class="stat-value blue">{{ stats.total_clients }}</div>
+            <div class="stat-hint">Click to manage clients →</div>
+        </div>
+    </a>
+
+    <a href="{{ url_for('products_page') }}" class="stat-card clickable">
+        <div class="stat-accent green"></div>
+        <div class="stat-body">
+            <div class="stat-label">Total Products</div>
+            <div class="stat-value green">{{ stats.total_products }}</div>
+            <div class="stat-hint">Click to manage products →</div>
+        </div>
+    </a>
+</div>
+
+<div class="stats-grid-2">
+    <div class="stat-card">
+        <div class="stat-body">
+            <div class="stat-label">Total Billed Amount</div>
+            <div class="stat-value">{{ currency }}{{ "{:,.2f}".format(stats.total_billed) }}</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-body">
+            <div class="stat-label">Total Outstanding (Pending Collection)</div>
+            <div class="stat-value warn">{{ currency }}{{ "{:,.2f}".format(stats.total_outstanding) }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title">Quick Actions</div>
+    <div class="quick-grid">
+        <div class="quick-item">
+            <div>
+                <h3>Generate Invoice</h3>
+                <p>Create a new bill with auto invoice number and calendar date.</p>
+            </div>
+            <div><a href="{{ url_for('generate_invoice') }}" class="btn btn-primary btn-sm">Open Generate Invoice</a></div>
+        </div>
+
+        <div class="quick-item">
+            <div>
+                <h3>All Invoices</h3>
+                <p>Search, view, edit, print, save PDF/HTML &amp; mark paid.</p>
+            </div>
+            <div><a href="{{ url_for('invoices_page') }}" class="btn btn-sm">Open All Invoices</a></div>
+        </div>
+
+        <div class="quick-item">
+            <div>
+                <h3>Payments</h3>
+                <p>Receive payments &amp; view all transactions date-wise.</p>
+            </div>
+            <div><a href="{{ url_for('payments_page') }}" class="btn btn-sm">Open Payments</a></div>
+        </div>
+
+        <div class="quick-item">
+            <div>
+                <h3>Overdue Invoices</h3>
+                <p>Review unpaid bills generated 30 or more days ago.</p>
+            </div>
+            <div><a href="{{ url_for('overdue_page') }}" class="btn btn-danger-outline btn-sm">Open Overdue Invoices</a></div>
+        </div>
+
+        <div class="quick-item">
+            <div>
+                <h3>Clients &amp; Ledger</h3>
+                <p>Manage clients, track balances &amp; receive payments.</p>
+            </div>
+            <div><a href="{{ url_for('clients_page') }}" class="btn btn-sm">Open Clients &amp; Ledger</a></div>
+        </div>
+
+        <div class="quick-item">
+            <div>
+                <h3>Products</h3>
+                <p>Add, update &amp; delete saved products and units.</p>
+            </div>
+            <div><a href="{{ url_for('products_page') }}" class="btn btn-sm">Open Products</a></div>
+        </div>
+
+        <div class="quick-item">
+            <div>
+                <h3>Admin &amp; Backup</h3>
+                <p>App Lock, business settings, backup &amp; restore on new PC.</p>
+            </div>
+            <div><a href="{{ url_for('admin_page') }}" class="btn btn-sm">Open Admin &amp; Backup</a></div>
+        </div>
+    </div>
+</div>
+{% endblock %}

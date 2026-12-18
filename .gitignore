@@ -1,0 +1,25 @@
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Local SQLite database and generated print files
+ankita_traders_data/
+*.db
+*.sqlite
+*.sqlite3
+printed_invoices/
+
+# PyInstaller build outputs
+build/
+dist/
+*.log
+
+# Editor / OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

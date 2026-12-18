@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Admin Panel</h1>
+        <p class="page-subtitle">Manage App Lock, login credentials, business details, backup &amp; restore</p>
+    </div>
+    <form method="post" action="{{ url_for('logout') }}">
+        <button type="submit" class="btn btn-danger-outline">Lock App Now</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-title">App Lock &amp; Login Security</div>
+
+    <form method="post" action="{{ url_for('admin_toggle_lock') }}" style="margin-bottom: 18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        <input type="hidden" name="enabled" value="{{ '0' if lock_enabled else '1' }}" />
+        <button type="submit" class="btn {% if lock_enabled %}btn-primary{% else %}btn-danger-outline{% endif %}">
+            App Lock: {{ 'ON (Click to Turn Off)' if lock_enabled else 'OFF (Click to Turn On)' }}
+        </button>
+        <span class="page-subtitle" style="margin:0;">Default login is Username: <strong>admin</strong>, Password: <strong>1234</strong></span>
+    </form>
+
+    <form method="post" action="{{ url_for('admin_update_credentials') }}">
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label" for="adminUser">Username *</label>
+                <input type="text" id="adminUser" name="username" class="form-control" value="{{ admin_username }}" required />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="curPw">Current Password *</label>
+                <input type="password" id="curPw" name="current_password" class="form-control" placeholder="Enter current password" required />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="newPw">New Password (leave blank to keep current)</label>
+                <input type="password" id="newPw" name="new_password" class="form-control" placeholder="Enter new password" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="confPw">Confirm New Password</label>
+                <input type="password" id="confPw" name="confirm_password" class="form-control" placeholder="Confirm new password" />
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Update Login Credentials</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-title">Business &amp; Invoice Settings</div>
+    <form method="post" action="{{ url_for('admin_save_business') }}">
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label" for="bName">Business / Company Name</label>
+                <input type="text" id="bName" name="company_name" class="form-control" value="{{ settings.company_name }}" required />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="bPhone">Owner / Phone Display</label>
+                <input type="text" id="bPhone" name="company_phone" class="form-control" value="{{ settings.company_phone }}" />
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <label class="form-label" for="bAddr">Shop Address</label>
+                <input type="text" id="bAddr" name="company_address" class="form-control" value="{{ settings.company_address }}" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="bCurr">Currency Symbol</label>
+                <input type="text" id="bCurr" name="currency" class="form-control" value="{{ settings.currency }}" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="bPref">Invoice Prefix (Optional — leave blank for 0, 1, 2...)</label>
+                <input type="text" id="bPref" name="invoice_prefix" class="form-control" placeholder="Leave blank for numbers only" value="{{ settings.invoice_prefix }}" />
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save Business Settings</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-title">Backup &amp; Restore (Transfer to a New PC)</div>
+    <p class="page-subtitle" style="margin-bottom: 10px;">
+        1. Click <strong>Save Backup File (.db)</strong> and keep that file in Google Drive, Email, or a Pen Drive.<br />
+        2. On a new PC, open this app → <strong>Admin</strong> → choose that file in <strong>Restore Backup</strong> to get all your data back!
+    </p>
+    <p class="muted-sub" style="margin-bottom: 16px;">Local Database Location: {{ db_path }}</p>
+
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom: 18px;">
+        <a href="{{ url_for('admin_download_backup') }}" class="btn btn-primary">Save Backup File (.db)</a>
+        <a href="{{ url_for('admin_export_csv') }}" class="btn">Export Invoices (Excel / CSV)</a>
+    </div>
+
+    <form
+        method="post"
+        action="{{ url_for('admin_restore_backup') }}"
+        enctype="multipart/form-data"
+        onsubmit="return openConfirmModal(this, 'Confirm Restore Backup', 'Restoring from this backup file will replace the current data on this PC.\n\nDo you want to continue?', 'Yes, Restore');"
+        style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding-top:14px; border-top:1px solid var(--border);"
+    >
+        <input type="file" name="backup_file" accept=".db" class="form-control" style="max-width:340px;" required />
+        <button type="submit" class="btn">Restore Backup (.db)</button>
+    </form>
+</div>
+{% endblock %}

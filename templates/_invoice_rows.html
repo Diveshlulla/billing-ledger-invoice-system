@@ -1,0 +1,103 @@
+{% if invoices %}
+    {% for inv in invoices %}
+    <tr class="{% if inv.is_overdue %}row-overdue{% endif %}" data-search="{{ inv.invoice_no }} {{ inv.client_name }} {{ inv.client_business_name }}">
+        <td><strong>{{ inv.invoice_no }}</strong></td>
+        <td>
+            <strong>{{ inv.client_name }}</strong>
+            {% if inv.client_business_name %}
+            <span class="muted-sub">{{ inv.client_business_name }}</span>
+            {% endif %}
+            {% if inv.lr_no or inv.transport_name %}
+            <div class="muted-sub" style="margin-top:4px; color:#334155;">
+                {% if inv.lr_no %}<strong>LR No.:</strong> {{ inv.lr_no }}{% endif %}
+                {% if inv.lr_no and inv.transport_name %} &nbsp;|&nbsp; {% endif %}
+                {% if inv.transport_name %}<strong>Transport:</strong> {{ inv.transport_name }}{% endif %}
+            </div>
+            {% endif %}
+            {% if show_item_details and inv['items'] %}
+            <div style="margin-top:6px; border-top:1px dashed var(--border); padding-top:5px;">
+                {% for it in inv['items'] %}
+                <div style="display:flex; justify-content:space-between; gap:10px; font-size:12px; line-height:1.45; color:#1f2937;">
+                    <span>
+                        <strong>{{ it.product_name }}</strong>
+                        <span style="color:#64748b;">({{ "{:g}".format(it.quantity) }}{% if it.unit %} {{ it.unit }}{% endif %} &times; {{ currency }}{{ "{:,.2f}".format(it.rate) }})</span>
+                    </span>
+                    <strong style="white-space:nowrap;">{{ currency }}{{ "{:,.2f}".format(it.line_total) }}</strong>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if inv.note %}
+            <div class="muted-sub" style="margin-top:4px; color:#92400e;"><strong>Note:</strong> {{ inv.note }}</div>
+            {% endif %}
+        </td>
+        <td>
+            <strong>{{ currency }}{{ "{:,.2f}".format(inv.total_amount) }}</strong>
+            <span class="paid-sub">Paid: {{ currency }}{{ "{:,.2f}".format(inv.paid_amount) }}</span>
+            <span class="rem-sub">Remaining: {{ currency }}{{ "{:,.2f}".format(inv.remaining_amount) }}</span>
+        </td>
+        <td>
+            {{ inv.date }}
+            <span class="muted-sub">
+                {% if inv.status == 'Paid' %}
+                    <span class="badge badge-paid">Paid</span>
+                {% elif inv.is_overdue %}
+                    <span class="badge badge-overdue">{{ inv.display_status }}</span>
+                {% elif inv.status == 'Partial' %}
+                    <span class="badge badge-partial">Partial</span>
+                {% else %}
+                    <span class="badge badge-unpaid">Unpaid</span>
+                {% endif %}
+            </span>
+        </td>
+        <td>
+            {{ inv.days_ago }}
+            {% if inv.paid_amount > 0 and inv.last_paid_date %}
+            <span class="paid-sub">Paid on: {{ inv.last_paid_date }}</span>
+            {% endif %}
+        </td>
+        <td>
+            <div class="row-actions">
+                {% if inv.status == 'Paid' %}
+                <form method="post" action="{{ url_for('toggle_invoice_status', invoice_id=inv.id) }}" style="display:inline;">
+                    <input type="hidden" name="status" value="Unpaid" />
+                    <input type="hidden" name="next" value="{{ request.full_path }}" />
+                    <button type="submit" class="btn btn-sm btn-success-outline">Paid ✓</button>
+                </form>
+                {% else %}
+                <form method="post" action="{{ url_for('toggle_invoice_status', invoice_id=inv.id) }}" style="display:inline;">
+                    <input type="hidden" name="status" value="Paid" />
+                    <input type="hidden" name="next" value="{{ request.full_path }}" />
+                    <button type="submit" class="btn btn-sm {% if inv.is_overdue %}btn-danger{% else %}btn-primary{% endif %}">Mark Paid</button>
+                </form>
+                {% endif %}
+
+                <a href="{{ url_for('view_invoice', invoice_id=inv.id) }}" class="btn btn-sm">View</a>
+                <a href="{{ url_for('edit_invoice', invoice_id=inv.id) }}" class="btn btn-sm">Edit</a>
+                <a href="{{ url_for('print_invoice', invoice_id=inv.id) }}" target="_blank" class="btn btn-sm">Print</a>
+                <a href="{{ url_for('save_invoice_download', invoice_id=inv.id) }}" class="btn btn-sm">Save</a>
+
+                <form
+                    method="post"
+                    action="{{ url_for('delete_invoice_route', invoice_id=inv.id) }}"
+                    onsubmit="return openConfirmModal(this, 'Confirm Delete Invoice', 'Are you sure you want to delete invoice {{ inv.invoice_no|e }}?', 'Yes, Delete');"
+                    style="display:inline;"
+                >
+                    <input type="hidden" name="next" value="{{ request.full_path }}" />
+                    <button type="submit" class="btn btn-sm btn-danger-outline">Delete</button>
+                </form>
+            </div>
+        </td>
+    </tr>
+    {% endfor %}
+{% else %}
+    <tr>
+        <td colspan="6" class="empty-state">
+            {% if overdue_mode %}
+                No overdue invoices (30+ days unpaid)! Everything is settled.
+            {% else %}
+                No invoices found.
+            {% endif %}
+        </td>
+    </tr>
+{% endif %}

@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ 'Edit Invoice: ' + editing_invoice.invoice_no if editing_invoice else 'Generate Invoice' }}</h1>
+        <p class="page-subtitle">Auto invoice number, calendar date picker, big dropdowns, and live total calculation</p>
+    </div>
+    <a href="{{ url_for('generate_invoice') }}" class="btn">New / Reset</a>
+</div>
+
+<form
+    method="post"
+    action="{{ url_for('update_invoice_route', invoice_id=editing_invoice.id) if editing_invoice else url_for('create_invoice_route') }}"
+    id="invoiceForm"
+>
+    <div class="card">
+        <div class="card-title">Invoice Details</div>
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label class="form-label" for="invNo">Invoice No. (Auto or Custom) *</label>
+                <input
+                    type="text"
+                    inputmode="numeric"
+                    id="invNo"
+                    name="invoice_no"
+                    class="form-control"
+                    style="font-weight: 700;"
+                    placeholder="e.g. 0, 1, 2, 105..."
+                    value="{{ editing_invoice.invoice_no if editing_invoice else next_invoice_no }}"
+                    required
+                />
+                <span class="muted-sub">Auto-filled — you can type any number (e.g. 0, 1, 2, 55)</span>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="invDate">Date (Calendar) *</label>
+                <input
+                    type="date"
+                    id="invDate"
+                    name="date"
+                    class="form-control"
+                    value="{{ editing_invoice.date if editing_invoice else today_str }}"
+                    required
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="customerName">Customer Name *</label>
+                <div class="big-dropdown">
+                    <input
+                        type="text"
+                        id="customerName"
+                        name="client_name"
+                        class="big-dropdown-input"
+                        placeholder="Select or type customer name..."
+                        value="{{ editing_invoice.client_name if editing_invoice else prefill_client_name }}"
+                        required
+                    />
+                    <button type="button" class="big-dropdown-btn" aria-label="Show customers">▼</button>
+                    <div class="big-dropdown-menu">
+                        {% for c in clients %}
+                        <div class="big-dropdown-item" data-value="{{ c.name }}">
+                            <span>{{ c.name }}</span>
+                            {% if c.business_name %}
+                            <span style="font-size:12px; color:#64748b;">{{ c.business_name }}</span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                        <div class="big-dropdown-empty" style="display:none;">New customer (will be saved automatically)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-grid-3" style="margin-top: 14px;">
+            <div class="form-group">
+                <label class="form-label" for="lrNo">LR No. (Optional)</label>
+                <input
+                    type="text"
+                    id="lrNo"
+                    name="lr_no"
+                    class="form-control"
+                    placeholder="Enter LR number..."
+                    value="{{ editing_invoice.lr_no if editing_invoice and editing_invoice.lr_no else '' }}"
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="transportName">Transport Name (Optional)</label>
+                <input
+                    type="text"
+                    id="transportName"
+                    name="transport_name"
+                    class="form-control"
+                    placeholder="Enter transport name..."
+                    value="{{ editing_invoice.transport_name if editing_invoice and editing_invoice.transport_name else '' }}"
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="invoiceNote">Note (Optional)</label>
+                <input
+                    type="text"
+                    id="invoiceNote"
+                    name="note"
+                    class="form-control"
+                    placeholder="Printed on invoice, LR & ledger..."
+                    value="{{ editing_invoice.note if editing_invoice and editing_invoice.note else '' }}"
+                />
+            </div>
+        </div>
+    </div>
+
+    <div class="card items-table-wrap">
+        <div class="card-title">Invoice Items</div>
+        <table class="data-table items-table" id="invoiceItemsTable">
+            <thead>
+                <tr>
+                    <th style="width: 38%;">Product / Particulars</th>
+                    <th style="width: 12%;">Qty.</th>
+                    <th style="width: 14%;">Unit</th>
+                    <th style="width: 15%;">Rate ({{ currency }})</th>
+                    <th style="width: 15%; text-align:right;">Amount</th>
+                    <th style="width: 6%;"></th>
+                </tr>
+            </thead>
+            <tbody id="itemsBody">
+                {% for row in initial_rows %}
+                <tr class="item-row">
+                    <td>
+                        <div class="big-dropdown">
+                            <input
+                                type="text"
+                                name="product_name[]"
+                                class="big-dropdown-input"
+                                placeholder="Select or type product..."
+                                value="{{ row.product_name }}"
+                                required
+                            />
+                            <button type="button" class="big-dropdown-btn" aria-label="Show products">▼</button>
+                            <div class="big-dropdown-menu">
+                                {% for p in products %}
+                                <div class="big-dropdown-item" data-value="{{ p.name }}" data-unit="{{ p.unit }}">
+                                    <span>{{ p.name }}</span>
+                                    <span style="font-size:12px; color:#64748b;">{{ p.unit }}</span>
+                                </div>
+                                {% endfor %}
+                                <div class="big-dropdown-empty" style="display:none;">Custom product</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <input
+                            type="text"
+                            inputmode="decimal"
+                            name="quantity[]"
+                            class="form-control qty-input"
+                            placeholder="Qty"
+                            value="{{ row.quantity }}"
+                            style="text-align:right;"
+                            required
+                        />
+                    </td>
+                    <td>
+                        <input
+                            type="text"
+                            name="unit[]"
+                            class="form-control"
+                            placeholder="Unit"
+                            value="{{ row.unit }}"
+                        />
+                    </td>
+                    <td>
+                        <input
+                            type="text"
+                            inputmode="decimal"
+                            name="rate[]"
+                            class="form-control rate-input"
+                            placeholder="Rate"
+                            value="{{ row.rate }}"
+                            style="text-align:right;"
+                            required
+                        />
+                    </td>
+                    <td style="text-align:right;">
+                        <strong class="row-total">{{ currency }}0.00</strong>
+                    </td>
+                    <td style="text-align:center;">
+                        <button type="button" class="btn btn-sm btn-danger-outline" onclick="removeRow(this)" title="Remove row">✕</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div style="margin-top: 14px;">
+            <button type="button" class="btn btn-sm" onclick="addRow()">+ Add Row</button>
+        </div>
+
+        <div class="total-footer">
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="submit" name="action" value="save" class="btn btn-primary">
+                    {{ 'Update Invoice' if editing_invoice else 'Save Invoice' }}
+                </button>
+                <button type="submit" name="action" value="save_print" class="btn">
+                    Save &amp; Print
+                </button>
+            </div>
+            <div>
+                <span style="font-size:15px; font-weight:700; margin-right:10px;">Total Amount:</span>
+                <span class="grand-total-display" id="grandTotalDisplay">{{ currency }}0.00</span>
+            </div>
+        </div>
+    </div>
+</form>
+
+<template id="rowTemplate">
+    <tr class="item-row">
+        <td>
+            <div class="big-dropdown">
+                <input
+                    type="text"
+                    name="product_name[]"
+                    class="big-dropdown-input"
+                    placeholder="Select or type product..."
+                    required
+                />
+                <button type="button" class="big-dropdown-btn" aria-label="Show products">▼</button>
+                <div class="big-dropdown-menu">
+                    {% for p in products %}
+                    <div class="big-dropdown-item" data-value="{{ p.name }}" data-unit="{{ p.unit }}">
+                        <span>{{ p.name }}</span>
+                        <span style="font-size:12px; color:#64748b;">{{ p.unit }}</span>
+                    </div>
+                    {% endfor %}
+                    <div class="big-dropdown-empty" style="display:none;">Custom product</div>
+                </div>
+            </div>
+        </td>
+        <td>
+            <input
+                type="text"
+                inputmode="decimal"
+                name="quantity[]"
+                class="form-control qty-input"
+                placeholder="Qty"
+                value=""
+                style="text-align:right;"
+                required
+            />
+        </td>
+        <td>
+            <input type="text" name="unit[]" class="form-control" placeholder="Unit" />
+        </td>
+        <td>
+            <input
+                type="text"
+                inputmode="decimal"
+                name="rate[]"
+                class="form-control rate-input"
+                placeholder="Rate"
+                value=""
+                style="text-align:right;"
+                required
+            />
+        </td>
+        <td style="text-align:right;">
+            <strong class="row-total">{{ currency }}0.00</strong>
+        </td>
+        <td style="text-align:center;">
+            <button type="button" class="btn btn-sm btn-danger-outline" onclick="removeRow(this)" title="Remove row">✕</button>
+        </td>
+    </tr>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const CURRENCY = {{ currency|tojson }};
+
+    function formatMoney(amount) {
+        return CURRENCY + amount.toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function recalculateTotals() {
+        let grandTotal = 0;
+        const rows = document.querySelectorAll("#itemsBody tr.item-row");
+        for (const tr of rows) {
+            const qty = parseFloat(tr.querySelector(".qty-input").value) || 0;
+            const rate = parseFloat(tr.querySelector(".rate-input").value) || 0;
+            const rowTotal = Math.max(0, qty * rate);
+            tr.querySelector(".row-total").textContent = formatMoney(rowTotal);
+            grandTotal += rowTotal;
+        }
+        document.getElementById("grandTotalDisplay").textContent = formatMoney(grandTotal);
+    }
+
+    function bindRowEvents(tr) {
+        tr.querySelector(".qty-input").addEventListener("input", recalculateTotals);
+        tr.querySelector(".rate-input").addEventListener("input", recalculateTotals);
+        window.initAllBigDropdowns(tr);
+    }
+
+    function addRow() {
+        const template = document.getElementById("rowTemplate");
+        const clone = template.content.cloneNode(true);
+        const tbody = document.getElementById("itemsBody");
+        tbody.appendChild(clone);
+
+        const rows = tbody.querySelectorAll("tr.item-row");
+        bindRowEvents(rows[rows.length - 1]);
+        recalculateTotals();
+    }
+
+    function removeRow(btn) {
+        const tbody = document.getElementById("itemsBody");
+        if (tbody.querySelectorAll("tr.item-row").length <= 1) {
+            alert("An invoice must have at least one item row.");
+            return;
+        }
+        btn.closest("tr").remove();
+        recalculateTotals();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        for (const tr of document.querySelectorAll("#itemsBody tr.item-row")) {
+            bindRowEvents(tr);
+        }
+        recalculateTotals();
+    });
+</script>
+{% endblock %}

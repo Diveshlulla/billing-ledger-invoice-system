@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Payments</h1>
+        <p class="page-subtitle">
+            All recorded payment transactions (date-wise)
+            &nbsp;•&nbsp; {{ payments|length }} transaction{{ 's' if payments|length != 1 else '' }}
+            &nbsp;•&nbsp; Total Received: <strong>{{ currency }}{{ "{:,.2f}".format(total_received) }}</strong>
+        </p>
+    </div>
+    <button type="button" class="btn btn-primary" onclick="openReceivePayCard()">+ Receive Payment</button>
+</div>
+
+<div class="card hidden" id="receivePayCard">
+    <h2 class="card-title-center" id="payCardTitle">Receive Payment</h2>
+    <form
+        id="payForm"
+        method="post"
+        action="{{ url_for('receive_payment_global_route') }}"
+        data-receive-action="{{ url_for('receive_payment_global_route') }}"
+        data-default-date="{{ today_str }}"
+    >
+        <input type="hidden" name="client_id" id="payClientId" value="" />
+        <input type="hidden" name="invoice_id" id="payInvoiceId" value="" />
+        <input type="hidden" name="next" value="{{ request.full_path if request.query_string else url_for('payments_page') }}" />
+
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label class="form-label" for="payClientName">Customer Name *</label>
+                <div class="big-dropdown" id="payClientDropdown" data-hidden-target="payClientId">
+                    <input
+                        type="text"
+                        id="payClientName"
+                        name="client_name"
+                        class="big-dropdown-input"
+                        placeholder="Select or type customer name..."
+                        required
+                    />
+                    <button type="button" class="big-dropdown-btn" id="payClientDropBtn" aria-label="Show customers">▼</button>
+                    <div class="big-dropdown-menu">
+                        {% for c in clients %}
+                        <div
+                            class="big-dropdown-item"
+                            data-id="{{ c.id }}"
+                            data-value="{{ c.name }}"
+                            data-outstanding="{{ '{:.2f}'.format(c.total_outstanding) if c.total_outstanding > 0 else '' }}"
+                        >
+                            <span>
+                                {{ c.name }}
+                                {% if c.business_name %}
+                                <span style="font-size:12px; color:#64748b;">({{ c.business_name }})</span>
+                                {% endif %}
+                            </span>
+                            {% if c.total_outstanding > 0 %}
+                            <span style="font-size:12px; color:#b45309; font-weight:600;">Due: {{ currency }}{{ "{:,.2f}".format(c.total_outstanding) }}</span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                        <div class="big-dropdown-empty" style="display:none;">No matching customer found</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="payAmount">Amount ({{ currency }}) *</label>
+                <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    id="payAmount"
+                    name="amount"
+                    class="form-control"
+                    placeholder="Enter received amount"
+                    required
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="payDate">Payment Date *</label>
+                <input
+                    type="date"
+                    id="payDate"
+                    name="date"
+                    class="form-control"
+                    value="{{ today_str }}"
+                    required
+                />
+            </div>
+        </div>
+
+        <div class="form-grid-3" style="margin-top: 12px;">
+            <div class="form-group">
+                <label class="form-label">Apply To Invoice</label>
+                <div class="big-dropdown" id="payInvoiceDropdown" data-hidden-target="payInvoiceId">
+                    <input
+                        type="text"
+                        id="payInvoiceLabel"
+                        class="big-dropdown-input"
+                        value="Auto-apply (Oldest Unpaid Bills First)"
+                        readonly
+                    />
+                    <button type="button" class="big-dropdown-btn" aria-label="Select invoice">▼</button>
+                    <div class="big-dropdown-menu">
+                        <div
+                            class="big-dropdown-item"
+                            data-id=""
+                            data-client-id=""
+                            data-value="Auto-apply (Oldest Unpaid Bills First)"
+                        >
+                            Auto-apply (Oldest Unpaid Bills First)
+                        </div>
+                        {% for inv in unpaid_invoices %}
+                        <div
+                            class="big-dropdown-item inv-client-option"
+                            data-id="{{ inv.id }}"
+                            data-client-id="{{ inv.client_id or '' }}"
+                            data-value="{{ inv.invoice_no }} ({{ inv.date }}) — Remaining {{ currency }}{{ '{:,.2f}'.format(inv.remaining_amount) }}"
+                        >
+                            <span>{{ inv.invoice_no }} ({{ inv.date }}) — {{ inv.client_name }}</span>
+                            <span>{{ currency }}{{ "{:,.2f}".format(inv.remaining_amount) }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="payTxnId">Transaction ID (Optional)</label>
+                <input
+                    type="text"
+                    id="payTxnId"
+                    name="transaction_id"
+                    class="form-control"
+                    placeholder="UPI / NEFT / UTR / Cheque No."
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="payNote">Note (Optional)</label>
+                <input
+                    type="text"
+                    id="payNote"
+                    name="note"
+                    class="form-control"
+                    placeholder="Cash / UPI / Cheque details"
+                />
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="paySubmitBtn">Record Payment</button>
+            <button type="button" class="btn" onclick="hidePayCard()">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<div class="search-bar-row">
+    <div class="search-input-wrap">
+        <input
+            type="text"
+            class="search-input"
+            placeholder="Search by customer, date, transaction ID, invoice no, or note..."
+            data-live-table="#paymentsTable"
+        />
+    </div>
+    <a
+        href="{{ url_for('payments_page', order='asc' if descending else 'desc') }}"
+        class="btn"
+    >
+        {{ 'Order: Latest Date First' if descending else 'Order: Oldest Date First' }}
+    </a>
+</div>
+
+<div class="table-card">
+    <div class="table-scroll">
+        <table class="data-table" id="paymentsTable">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Customer Name</th>
+                    <th>Amount Received</th>
+                    <th>Transaction ID</th>
+                    <th>Note</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if payments %}
+                    {% for pay in payments %}
+                    <tr data-search="{{ pay.date }} {{ pay.client_name }} {{ pay.client_business_name }} {{ pay.transaction_id or '' }} {{ pay.note or '' }} {{ pay.invoice_no or '' }}">
+                        <td><strong>{{ pay.date }}</strong></td>
+                        <td>
+                            <a href="{{ url_for('client_ledger', client_id=pay.client_id) }}" style="font-weight:700; color:var(--brand-ink); text-decoration:none;">
+                                {{ pay.client_name }}
+                            </a>
+                            {% if pay.client_business_name %}
+                            <span class="muted-sub">{{ pay.client_business_name }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="paid-sub" style="font-size: 14px;">{{ currency }}{{ "{:,.2f}".format(pay.amount) }}</span>
+                            {% if pay.invoice_no %}
+                            <span class="muted-sub">Applied to: Invoice {{ pay.invoice_no }}</span>
+                            {% else %}
+                            <span class="muted-sub">Auto-settled</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ pay.transaction_id or '—' }}</td>
+                        <td>{{ pay.note or '—' }}</td>
+                        <td>
+                            <div class="row-actions">
+                                <a href="{{ url_for('client_ledger', client_id=pay.client_id) }}" class="btn btn-sm">Ledger</a>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    data-update-url="{{ url_for('update_payment_route', client_id=pay.client_id, payment_id=pay.id) }}"
+                                    data-client-id="{{ pay.client_id }}"
+                                    data-client-name="{{ pay.client_name }}"
+                                    data-amount="{{ '{:.2f}'.format(pay.amount) }}"
+                                    data-date="{{ pay.date }}"
+                                    data-txn-id="{{ pay.transaction_id or '' }}"
+                                    data-note="{{ pay.note or '' }}"
+                                    data-invoice-id="{{ pay.invoice_id or '' }}"
+                                    data-invoice-label="{% if pay.invoice_no %}Invoice {{ pay.invoice_no }} ({{ pay.invoice_date }}){% else %}Auto-apply (Oldest Unpaid Bills First){% endif %}"
+                                    onclick="openEditPayCard(this)"
+                                >Edit</button>
+                                <form
+                                    method="post"
+                                    action="{{ url_for('delete_payment_route', client_id=pay.client_id, payment_id=pay.id) }}"
+                                    onsubmit="return openConfirmModal(this, 'Confirm Delete Payment', 'Are you sure you want to delete this {{ currency }}{{ '{:,.2f}'.format(pay.amount) }} payment from {{ pay.client_name|e }} dated {{ pay.date }}? Bills will be recalculated.', 'Yes, Delete');"
+                                    style="display:inline;"
+                                >
+                                    <input type="hidden" name="next" value="{{ request.full_path if request.query_string else url_for('payments_page') }}" />
+                                    <button type="submit" class="btn btn-sm btn-danger-outline">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="empty-state">
+                            No payment transactions recorded yet. Click "+ Receive Payment" to add one.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const payClientIdEl = document.getElementById("payClientId");
+    const payClientNameEl = document.getElementById("payClientName");
+    const payAmountEl = document.getElementById("payAmount");
+    const invoiceOptionEls = Array.from(
+        document.querySelectorAll("#payInvoiceDropdown .inv-client-option")
+    );
+    let autoFilledAmount = "";
+
+    function filterInvoicesForClient(clientId) {
+        for (const option of invoiceOptionEls) {
+            const matched = !clientId || option.dataset.clientId === clientId;
+            option.dataset.clientMatch = matched ? "1" : "0";
+            option.style.display = matched ? "flex" : "none";
+        }
+    }
+
+    // Re-apply customer filter after BigDropdown opens the menu
+    const invLabelInput = document.getElementById("payInvoiceLabel");
+    const invDropBtn = document.querySelector("#payInvoiceDropdown .big-dropdown-btn");
+
+    function keepClientInvoiceFilter() {
+        const cid = payClientIdEl.value || "";
+        setTimeout(() => filterInvoicesForClient(cid), 0);
+    }
+
+    if (invLabelInput) invLabelInput.addEventListener("click", keepClientInvoiceFilter);
+    if (invDropBtn) invDropBtn.addEventListener("click", keepClientInvoiceFilter);
+
+    payClientNameEl.addEventListener("change", () => {
+        const cid = payClientIdEl.value || "";
+        const form = document.getElementById("payForm");
+        const creatingNew = form.action === form.dataset.receiveAction;
+
+        filterInvoicesForClient(cid);
+        if (creatingNew) {
+            document.getElementById("payInvoiceId").value = "";
+            document.getElementById("payInvoiceLabel").value = "Auto-apply (Oldest Unpaid Bills First)";
+
+            const selectedItem = document.querySelector(
+                '#payClientDropdown .big-dropdown-item[data-id="' + cid + '"]'
+            );
+            const suggestedAmt = selectedItem ? (selectedItem.dataset.outstanding || "") : "";
+            if (!payAmountEl.value || payAmountEl.value === autoFilledAmount) {
+                payAmountEl.value = suggestedAmt;
+                autoFilledAmount = suggestedAmt;
+            }
+        }
+    });
+
+    function openReceivePayCard() {
+        const form = document.getElementById("payForm");
+        form.action = form.dataset.receiveAction;
+        document.getElementById("payCardTitle").textContent = "Receive Payment";
+        document.getElementById("paySubmitBtn").textContent = "Record Payment";
+
+        payClientIdEl.value = "";
+        payClientNameEl.value = "";
+        payClientNameEl.readOnly = false;
+        document.getElementById("payClientDropBtn").style.display = "";
+
+        payAmountEl.value = "";
+        autoFilledAmount = "";
+        document.getElementById("payDate").value = form.dataset.defaultDate || "";
+        document.getElementById("payTxnId").value = "";
+        document.getElementById("payNote").value = "";
+        document.getElementById("payInvoiceId").value = "";
+        document.getElementById("payInvoiceLabel").value = "Auto-apply (Oldest Unpaid Bills First)";
+        filterInvoicesForClient("");
+
+        document.getElementById("receivePayCard").classList.remove("hidden");
+        payClientNameEl.focus();
+    }
+
+    function openEditPayCard(btn) {
+        const form = document.getElementById("payForm");
+        form.action = btn.dataset.updateUrl;
+        document.getElementById("payCardTitle").textContent = "Edit Payment — " + (btn.dataset.clientName || "");
+        document.getElementById("paySubmitBtn").textContent = "Update Payment";
+
+        const cid = btn.dataset.clientId || "";
+        payClientIdEl.value = cid;
+        payClientNameEl.value = btn.dataset.clientName || "";
+        payClientNameEl.readOnly = true;
+        document.getElementById("payClientDropBtn").style.display = "none";
+
+        payAmountEl.value = btn.dataset.amount || "";
+        autoFilledAmount = "";
+        document.getElementById("payDate").value = btn.dataset.date || "";
+        document.getElementById("payTxnId").value = btn.dataset.txnId || "";
+        document.getElementById("payNote").value = btn.dataset.note || "";
+        document.getElementById("payInvoiceId").value = btn.dataset.invoiceId || "";
+        document.getElementById("payInvoiceLabel").value = btn.dataset.invoiceLabel || "Auto-apply (Oldest Unpaid Bills First)";
+        filterInvoicesForClient(cid);
+
+        const card = document.getElementById("receivePayCard");
+        card.classList.remove("hidden");
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        payAmountEl.focus();
+    }
+
+    function hidePayCard() {
+        document.getElementById("receivePayCard").classList.add("hidden");
+    }
+</script>
+{% endblock %}

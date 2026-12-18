@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Clients</h1>
+        <p class="page-subtitle">Manage all saved clients</p>
+    </div>
+    <button type="button" class="btn btn-primary" onclick="openAddClient()">+ Add New Client</button>
+</div>
+
+<div class="card {% if not edit_client %}hidden{% endif %}" id="clientFormCard">
+    <h2 class="card-title-center" id="clientFormTitle">
+        {% if edit_client %}Edit Client — {{ edit_client.name }}{% else %}Add New Client{% endif %}
+    </h2>
+
+    <form method="post" action="{{ url_for('save_client') }}" id="clientForm">
+        <input type="hidden" name="client_id" id="clientIdInput" value="{{ edit_client.id if edit_client else '' }}" />
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label" for="cName">Customer Name *</label>
+                <input
+                    type="text"
+                    id="cName"
+                    name="name"
+                    class="form-control"
+                    placeholder="Enter customer name"
+                    value="{{ edit_client.name if edit_client else '' }}"
+                    required
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="cBusiness">Business Name</label>
+                <input
+                    type="text"
+                    id="cBusiness"
+                    name="business_name"
+                    class="form-control"
+                    placeholder="Enter business name"
+                    value="{{ edit_client.business_name if edit_client else '' }}"
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="cPhone">Mobile Number</label>
+                <input
+                    type="text"
+                    id="cPhone"
+                    name="phone"
+                    class="form-control"
+                    placeholder="Enter 10 digit mobile number"
+                    value="{{ edit_client.phone if edit_client else '' }}"
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="cAddress">Shop Address</label>
+                <input
+                    type="text"
+                    id="cAddress"
+                    name="address"
+                    class="form-control"
+                    placeholder="Enter shop address"
+                    value="{{ edit_client.address if edit_client else '' }}"
+                />
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="clientSaveBtn">
+                {% if edit_client %}Update Client{% else %}Save Client{% endif %}
+            </button>
+            <button type="button" class="btn" onclick="hideClientForm()">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<div class="search-bar-row">
+    <div class="search-input-wrap">
+        <input
+            type="text"
+            class="search-input"
+            placeholder="Search clients by customer name, business, mobile, or address..."
+            data-live-table="#clientsTable"
+        />
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-scroll">
+        <table class="data-table" id="clientsTable">
+            <thead>
+                <tr>
+                    <th>Customer Name</th>
+                    <th>Business &amp; Mobile</th>
+                    <th>Shop Address</th>
+                    <th>Outstanding</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if clients %}
+                    {% for c in clients %}
+                    <tr data-search="{{ c.name }} {{ c.business_name }} {{ c.phone }} {{ c.address }}">
+                        <td>
+                            <strong>{{ c.name }}</strong>
+                            <span class="muted-sub">{{ c.invoice_count }} invoice{{ 's' if c.invoice_count != 1 else '' }}</span>
+                        </td>
+                        <td>
+                            <strong>{{ c.business_name or '—' }}</strong>
+                            <span class="muted-sub">{{ c.phone or '—' }}</span>
+                        </td>
+                        <td>{{ c.address or '—' }}</td>
+                        <td>
+                            {% if c.total_outstanding > 0 %}
+                                <span style="color: var(--danger-text); font-weight: 700;">{{ currency }}{{ "{:,.2f}".format(c.total_outstanding) }}</span>
+                            {% else %}
+                                <span style="color: var(--success-text); font-weight: 700;">{{ currency }}0.00</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="row-actions">
+                                <a href="{{ url_for('client_ledger', client_id=c.id) }}" class="btn btn-sm btn-primary">View Ledger</a>
+                                <a href="{{ url_for('invoices_page', client_id=c.id) }}" class="btn btn-sm">View Invoices</a>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    onclick='openEditClient({{ c.id }}, {{ c.name|tojson }}, {{ c.business_name|tojson }}, {{ c.phone|tojson }}, {{ c.address|tojson }})'
+                                >Edit</button>
+                                <form
+                                    method="post"
+                                    action="{{ url_for('delete_client_route', client_id=c.id) }}"
+                                    onsubmit="return openConfirmModal(this, 'Confirm Delete Client', 'Are you sure you want to delete {{ c.name|e }}?\n\nWARNING: All {{ c.invoice_count }} invoice(s) and payment records for this client will also be permanently deleted!', 'Yes, Delete Client');"
+                                    style="display:inline;"
+                                >
+                                    <button type="submit" class="btn btn-sm btn-danger-outline">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-state">No clients saved yet. Click "+ Add New Client" to add your first customer.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openAddClient() {
+        document.getElementById("clientIdInput").value = "";
+        document.getElementById("cName").value = "";
+        document.getElementById("cBusiness").value = "";
+        document.getElementById("cPhone").value = "";
+        document.getElementById("cAddress").value = "";
+        document.getElementById("clientFormTitle").textContent = "Add New Client";
+        document.getElementById("clientSaveBtn").textContent = "Save Client";
+        document.getElementById("clientFormCard").classList.remove("hidden");
+        document.getElementById("cName").focus();
+    }
+
+    function openEditClient(id, name, biz, phone, addr) {
+        document.getElementById("clientIdInput").value = id;
+        document.getElementById("cName").value = name || "";
+        document.getElementById("cBusiness").value = biz || "";
+        document.getElementById("cPhone").value = phone || "";
+        document.getElementById("cAddress").value = addr || "";
+        document.getElementById("clientFormTitle").textContent = "Edit Client — " + name;
+        document.getElementById("clientSaveBtn").textContent = "Update Client";
+        document.getElementById("clientFormCard").classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.getElementById("cName").focus();
+    }
+
+    function hideClientForm() {
+        document.getElementById("clientFormCard").classList.add("hidden");
+    }
+</script>
+{% endblock %}

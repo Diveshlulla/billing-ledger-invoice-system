@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Client Ledger — {{ client.name }}</h1>
+        <p class="page-subtitle">
+            {% if client.business_name %}Business: {{ client.business_name }}{% endif %}
+            {% if client.phone %} &nbsp;|&nbsp; Mobile: {{ client.phone }}{% endif %}
+            {% if client.address %} &nbsp;|&nbsp; Address: {{ client.address }}{% endif %}
+            {% if not client.business_name and not client.phone and not client.address %}No extra contact details{% endif %}
+        </p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" onclick="openPayCard()">Receive Payment</button>
+        <button type="button" class="btn" onclick="openPrintLedgerCard()">Print / Save Ledger</button>
+        <button type="button" class="btn" onclick="openZipCard()">Download All Invoices (.zip)</button>
+        <a href="{{ url_for('generate_invoice', client_name=client.name) }}" class="btn">+ Generate Invoice</a>
+    </div>
+</div>
+
+<div class="stats-grid-3">
+    <div class="stat-card">
+        <div class="stat-accent"></div>
+        <div class="stat-body">
+            <div class="stat-label">Total Billed</div>
+            <div class="stat-value">{{ currency }}{{ "{:,.2f}".format(ledger.total_billed) }}</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-accent green"></div>
+        <div class="stat-body">
+            <div class="stat-label">Total Paid</div>
+            <div class="stat-value green">{{ currency }}{{ "{:,.2f}".format(ledger.total_paid) }}</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-accent danger"></div>
+        <div class="stat-body">
+            <div class="stat-label">Total Outstanding</div>
+            <div class="stat-value danger">{{ currency }}{{ "{:,.2f}".format(ledger.total_outstanding) }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card hidden" id="printLedgerCard">
+    <h2 class="card-title-center">Print / Save Ledger Statement — {{ client.name }}</h2>
+    <p class="page-subtitle" style="text-align:center; margin-bottom:16px;">
+        Choose any date range (for example, 1 Oct to 31 Oct). Old balance before the From Date is automatically added to invoices &amp; payments in that period!
+    </p>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:16px;">
+        <button type="button" class="btn btn-sm" onclick="setThisMonth()">This Month</button>
+        <button type="button" class="btn btn-sm" onclick="setLastMonth()">Last Month</button>
+        <button type="button" class="btn btn-sm" onclick="setAllTime()">All Dates</button>
+    </div>
+
+    <div class="form-grid-2">
+        <div class="form-group">
+            <label class="form-label" for="stmtFrom">From Date (Optional)</label>
+            <input type="date" id="stmtFrom" class="form-control" value="{{ month_start_str }}" />
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="stmtTo">To Date (Optional)</label>
+            <input type="date" id="stmtTo" class="form-control" value="{{ today_str }}" />
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="button" class="btn btn-primary" onclick="runLedgerPrint('print')">Print Ledger</button>
+        <button type="button" class="btn" onclick="runLedgerPrint('save')">Save Ledger (PDF / HTML)</button>
+        <button type="button" class="btn" onclick="hidePrintLedgerCard()">Cancel</button>
+    </div>
+</div>
+
+<div class="card hidden" id="downloadZipCard">
+    <h2 class="card-title-center">Download All Invoices (.zip) — {{ client.name }}</h2>
+    <p class="page-subtitle" style="text-align:center; margin-bottom:16px;">
+        Choose a start date and end date to download all of this client's invoices together in one ZIP file.
+    </p>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:16px;">
+        <button type="button" class="btn btn-sm" onclick="setZipThisMonth()">This Month</button>
+        <button type="button" class="btn btn-sm" onclick="setZipLastMonth()">Last Month</button>
+        <button type="button" class="btn btn-sm" onclick="setZipAllTime()">All Dates</button>
+    </div>
+
+    <form method="get" action="{{ url_for('download_client_invoices_zip', client_id=client.id) }}">
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label class="form-label" for="zipFrom">Start Date (Optional)</label>
+                <input type="date" id="zipFrom" name="start_date" class="form-control" value="{{ month_start_str }}" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="zipTo">End Date (Optional)</label>
+                <input type="date" id="zipTo" name="end_date" class="form-control" value="{{ today_str }}" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="zipFormat">File Format inside ZIP</label>
+                <select id="zipFormat" name="format" class="form-control">
+                    <option value="pdf">PDF Bills (.pdf)</option>
+                    <option value="html">Printable HTML (.html)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Download Invoices ZIP</button>
+            <button type="button" class="btn" onclick="hideZipCard()">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<div class="card hidden" id="receivePayCard">
+    <h2 class="card-title-center" id="payCardTitle">Receive Payment from {{ client.name }}</h2>
+    <form
+        id="payForm"
+        method="post"
+        action="{{ url_for('receive_payment_route', client_id=client.id) }}"
+        data-receive-action="{{ url_for('receive_payment_route', client_id=client.id) }}"
+        data-client-name="{{ client.name }}"
+        data-default-amount="{{ '{:.2f}'.format(ledger.total_outstanding) if ledger.total_outstanding > 0 else '' }}"
+        data-default-date="{{ today_str }}"
+    >
+        <input type="hidden" name="invoice_id" id="payInvoiceId" value="" />
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label" for="payAmount">Amount ({{ currency }}) *</label>
+                <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    id="payAmount"
+                    name="amount"
+                    class="form-control"
+                    value="{{ '{:.2f}'.format(ledger.total_outstanding) if ledger.total_outstanding > 0 else '' }}"
+                    placeholder="Enter received amount"
+                    required
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="payDate">Payment Date *</label>
+                <input
+                    type="date"
+                    id="payDate"
+                    name="date"
+                    class="form-control"
+                    value="{{ today_str }}"
+                    required
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Apply To Invoice</label>
+                <div class="big-dropdown" data-hidden-target="payInvoiceId">
+                    <input
+                        type="text"
+                        id="payInvoiceLabel"
+                        class="big-dropdown-input"
+                        value="Auto-apply (Oldest Unpaid Bills First)"
+                        readonly
+                    />
+                    <button type="button" class="big-dropdown-btn" aria-label="Select invoice">▼</button>
+                    <div class="big-dropdown-menu">
+                        <div class="big-dropdown-item" data-id="" data-value="Auto-apply (Oldest Unpaid Bills First)">
+                            Auto-apply (Oldest Unpaid Bills First)
+                        </div>
+                        {% for inv in unpaid_invoices %}
+                        <div
+                            class="big-dropdown-item"
+                            data-id="{{ inv.id }}"
+                            data-value="{{ inv.invoice_no }} ({{ inv.date }}) — Remaining {{ currency }}{{ '{:,.2f}'.format(inv.remaining_amount) }}"
+                        >
+                            <span>{{ inv.invoice_no }} ({{ inv.date }})</span>
+                            <span>{{ currency }}{{ "{:,.2f}".format(inv.remaining_amount) }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="payTxnId">Transaction ID (Optional)</label>
+                <input
+                    type="text"
+                    id="payTxnId"
+                    name="transaction_id"
+                    class="form-control"
+                    placeholder="UPI / NEFT / UTR / Cheque No."
+                />
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 10px;">
+            <label class="form-label" for="payNote">Note (Optional)</label>
+            <input
+                type="text"
+                id="payNote"
+                name="note"
+                class="form-control"
+                placeholder="Cash / UPI / Cheque details"
+            />
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="paySubmitBtn">Record Payment</button>
+            <button type="button" class="btn" onclick="hidePayCard()">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<div class="table-card" style="margin-bottom: 18px;">
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Invoice No.</th>
+                    <th>Products / Particulars</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Generated</th>
+                    <th>Action &amp; Print</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% include "_invoice_rows.html" %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if ledger.payments %}
+<div class="card">
+    <div class="card-title">Payment History ({{ ledger.payments|length }})</div>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Payment Date</th>
+                    <th>Amount Received</th>
+                    <th>Transaction ID</th>
+                    <th>Note</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pay in ledger.payments %}
+                {% set linked_inv = (invoices | selectattr('id', 'equalto', pay.invoice_id) | first) if pay.invoice_id else None %}
+                <tr>
+                    <td><strong>{{ pay.date }}</strong></td>
+                    <td><span class="paid-sub" style="font-size: 14px;">{{ currency }}{{ "{:,.2f}".format(pay.amount) }}</span></td>
+                    <td>{{ pay.transaction_id or '—' }}</td>
+                    <td>{{ pay.note or '—' }}</td>
+                    <td>
+                        <div class="row-actions">
+                            <button
+                                type="button"
+                                class="btn btn-sm"
+                                data-update-url="{{ url_for('update_payment_route', client_id=client.id, payment_id=pay.id) }}"
+                                data-amount="{{ '{:.2f}'.format(pay.amount) }}"
+                                data-date="{{ pay.date }}"
+                                data-txn-id="{{ pay.transaction_id or '' }}"
+                                data-note="{{ pay.note or '' }}"
+                                data-invoice-id="{{ pay.invoice_id or '' }}"
+                                data-invoice-label="{% if linked_inv %}Invoice {{ linked_inv.invoice_no }} ({{ linked_inv.date }}){% else %}Auto-apply (Oldest Unpaid Bills First){% endif %}"
+                                onclick="openEditPayCard(this)"
+                            >Edit</button>
+                            <form
+                                method="post"
+                                action="{{ url_for('delete_payment_route', client_id=client.id, payment_id=pay.id) }}"
+                                onsubmit="return openConfirmModal(this, 'Confirm Delete Payment', 'Are you sure you want to delete this {{ currency }}{{ '{:,.2f}'.format(pay.amount) }} payment dated {{ pay.date }}? Bills will be recalculated.', 'Yes, Delete');"
+                                style="display:inline;"
+                            >
+                                <button type="submit" class="btn btn-sm btn-danger-outline">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openPayCard() {
+        const form = document.getElementById("payForm");
+        form.action = form.dataset.receiveAction;
+        document.getElementById("payCardTitle").textContent = "Receive Payment from " + (form.dataset.clientName || "");
+        document.getElementById("paySubmitBtn").textContent = "Record Payment";
+        document.getElementById("payAmount").value = form.dataset.defaultAmount || "";
+        document.getElementById("payDate").value = form.dataset.defaultDate || "";
+        document.getElementById("payTxnId").value = "";
+        document.getElementById("payNote").value = "";
+        document.getElementById("payInvoiceId").value = "";
+        document.getElementById("payInvoiceLabel").value = "Auto-apply (Oldest Unpaid Bills First)";
+        document.getElementById("receivePayCard").classList.remove("hidden");
+        document.getElementById("payAmount").focus();
+    }
+
+    function openEditPayCard(btn) {
+        const form = document.getElementById("payForm");
+        form.action = btn.dataset.updateUrl;
+        document.getElementById("payCardTitle").textContent = "Edit Payment — " + (form.dataset.clientName || "");
+        document.getElementById("paySubmitBtn").textContent = "Update Payment";
+        document.getElementById("payAmount").value = btn.dataset.amount || "";
+        document.getElementById("payDate").value = btn.dataset.date || "";
+        document.getElementById("payTxnId").value = btn.dataset.txnId || "";
+        document.getElementById("payNote").value = btn.dataset.note || "";
+        document.getElementById("payInvoiceId").value = btn.dataset.invoiceId || "";
+        document.getElementById("payInvoiceLabel").value = btn.dataset.invoiceLabel || "Auto-apply (Oldest Unpaid Bills First)";
+
+        const card = document.getElementById("receivePayCard");
+        card.classList.remove("hidden");
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        document.getElementById("payAmount").focus();
+    }
+
+    function hidePayCard() {
+        document.getElementById("receivePayCard").classList.add("hidden");
+    }
+
+    function openPrintLedgerCard() {
+        document.getElementById("printLedgerCard").classList.remove("hidden");
+    }
+
+    function hidePrintLedgerCard() {
+        document.getElementById("printLedgerCard").classList.add("hidden");
+    }
+
+    function openZipCard() {
+        document.getElementById("downloadZipCard").classList.remove("hidden");
+    }
+
+    function hideZipCard() {
+        document.getElementById("downloadZipCard").classList.add("hidden");
+    }
+
+    function padTwo(num) {
+        return num < 10 ? "0" + num : String(num);
+    }
+
+    function formatDateInput(d) {
+        return d.getFullYear() + "-" + padTwo(d.getMonth() + 1) + "-" + padTwo(d.getDate());
+    }
+
+    function setThisMonth() {
+        const now = new Date();
+        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+        document.getElementById("stmtFrom").value = formatDateInput(firstDay);
+        document.getElementById("stmtTo").value = formatDateInput(now);
+    }
+
+    function setLastMonth() {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const end = new Date(now.getFullYear(), now.getMonth(), 0);
+        document.getElementById("stmtFrom").value = formatDateInput(start);
+        document.getElementById("stmtTo").value = formatDateInput(end);
+    }
+
+    function setAllTime() {
+        document.getElementById("stmtFrom").value = "";
+        document.getElementById("stmtTo").value = "";
+    }
+
+    function setZipThisMonth() {
+        const now = new Date();
+        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+        document.getElementById("zipFrom").value = formatDateInput(firstDay);
+        document.getElementById("zipTo").value = formatDateInput(now);
+    }
+
+    function setZipLastMonth() {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const end = new Date(now.getFullYear(), now.getMonth(), 0);
+        document.getElementById("zipFrom").value = formatDateInput(start);
+        document.getElementById("zipTo").value = formatDateInput(end);
+    }
+
+    function setZipAllTime() {
+        document.getElementById("zipFrom").value = "";
+        document.getElementById("zipTo").value = "";
+    }
+
+    function runLedgerPrint(mode) {
+        const fromDate = document.getElementById("stmtFrom").value || "";
+        const toDate = document.getElementById("stmtTo").value || "";
+        const baseUrl = mode === "save"
+            ? "{{ url_for('save_client_ledger_download', client_id=client.id) }}"
+            : "{{ url_for('print_client_ledger', client_id=client.id) }}";
+
+        const params = new URLSearchParams();
+        if (fromDate) params.set("start_date", fromDate);
+        if (toDate) params.set("end_date", toDate);
+
+        const query = params.toString();
+        const finalUrl = query ? baseUrl + "?" + query : baseUrl;
+
+        if (mode === "save") {
+            window.location.href = finalUrl;
+        } else {
+            window.open(finalUrl, "_blank");
+        }
+    }
+</script>
+{% endblock %}

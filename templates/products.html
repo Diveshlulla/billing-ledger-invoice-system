@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Products</h1>
+        <p class="page-subtitle">Manage all saved products</p>
+    </div>
+    <button type="button" class="btn btn-primary" onclick="openAddProduct()">+ Add New Product</button>
+</div>
+
+<div class="card hidden" id="productFormCard">
+    <h2 class="card-title-center" id="productFormTitle">Add New Product</h2>
+    <form method="post" action="{{ url_for('save_product') }}">
+        <input type="hidden" name="product_id" id="productIdInput" value="" />
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label" for="pName">Product Name *</label>
+                <input
+                    type="text"
+                    id="pName"
+                    name="name"
+                    class="form-control"
+                    placeholder="Enter product name"
+                    required
+                />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="pUnit">Unit *</label>
+                <div class="big-dropdown">
+                    <input
+                        type="text"
+                        id="pUnit"
+                        name="unit"
+                        class="big-dropdown-input"
+                        placeholder="Example: Pcs, Kg, Box"
+                        required
+                    />
+                    <button type="button" class="big-dropdown-btn" aria-label="Show units">▼</button>
+                    <div class="big-dropdown-menu">
+                        {% for u in common_units %}
+                        <div class="big-dropdown-item" data-value="{{ u }}">{{ u }}</div>
+                        {% endfor %}
+                        <div class="big-dropdown-empty" style="display:none;">No matching unit</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="productSaveBtn">Save Product</button>
+            <button type="button" class="btn" onclick="hideProductForm()">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<div class="search-bar-row">
+    <div class="search-input-wrap">
+        <input
+            type="text"
+            class="search-input"
+            placeholder="Search products by name or unit..."
+            data-live-table="#productsTable"
+        />
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-scroll">
+        <table class="data-table" id="productsTable">
+            <thead>
+                <tr>
+                    <th style="width: 80px;">ID</th>
+                    <th>Product Name</th>
+                    <th>Unit</th>
+                    <th style="width: 190px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if products %}
+                    {% for p in products %}
+                    <tr data-search="{{ p.name }} {{ p.unit }}">
+                        <td><span class="muted-sub" style="margin:0;">#{{ p.id }}</span></td>
+                        <td><strong>{{ p.name }}</strong></td>
+                        <td>{{ p.unit }}</td>
+                        <td>
+                            <div class="row-actions">
+                                <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    onclick='openEditProduct({{ p.id }}, {{ p.name|tojson }}, {{ p.unit|tojson }})'
+                                >Edit</button>
+                                <form
+                                    method="post"
+                                    action="{{ url_for('delete_product_route', product_id=p.id) }}"
+                                    onsubmit="return openConfirmModal(this, 'Confirm Delete Product', 'Are you sure you want to delete {{ p.name|e }}?', 'Yes, Delete');"
+                                    style="display:inline;"
+                                >
+                                    <button type="submit" class="btn btn-sm btn-danger-outline">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="4" class="empty-state">No products saved yet. Click "+ Add New Product" to add one.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openAddProduct() {
+        document.getElementById("productIdInput").value = "";
+        document.getElementById("pName").value = "";
+        document.getElementById("pUnit").value = "";
+        document.getElementById("productFormTitle").textContent = "Add New Product";
+        document.getElementById("productSaveBtn").textContent = "Save Product";
+        document.getElementById("productFormCard").classList.remove("hidden");
+        document.getElementById("pName").focus();
+    }
+
+    function openEditProduct(id, name, unit) {
+        document.getElementById("productIdInput").value = id;
+        document.getElementById("pName").value = name || "";
+        document.getElementById("pUnit").value = unit || "";
+        document.getElementById("productFormTitle").textContent = "Edit Product — " + name;
+        document.getElementById("productSaveBtn").textContent = "Update Product";
+        document.getElementById("productFormCard").classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.getElementById("pName").focus();
+    }
+
+    function hideProductForm() {
+        document.getElementById("productFormCard").classList.add("hidden");
+    }
+</script>
+{% endblock %}
